@@ -30,7 +30,7 @@ import type {
   ToolDefinition,
 } from './types.js';
 
-export const PACKAGE_VERSION = '0.1.3';
+export const PACKAGE_VERSION = '0.1.4';
 
 function isPlainObject(val: unknown): val is Record<string, unknown> {
   return val !== null && typeof val === 'object' && !Array.isArray(val);
