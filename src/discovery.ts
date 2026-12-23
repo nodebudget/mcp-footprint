@@ -312,6 +312,13 @@ function buildCandidateFiles(options: DiscoverOptions): CandidateFile[] {
       sourceLabel: 'claude-code:workspace',
     },
     {
+      path: path.join(cwd, 'mcp.json'),
+      client: 'custom',
+      scope: 'project',
+      format: 'jsonc',
+      sourceLabel: 'workspace:mcp.json',
+    },
+    {
       path: path.join(cwd, '.cursor', 'mcp.json'),
       client: 'cursor',
       scope: 'project',

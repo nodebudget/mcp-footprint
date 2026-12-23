@@ -2,7 +2,13 @@ export { analyzeFootprint, inspectStaticSnapshot, PACKAGE_VERSION } from './anal
 export { generateSvgBadge } from './badge.js';
 export { generatePruningDiff } from './diff.js';
 export { discoverConfigs } from './discovery.js';
-export { formatJson, formatMarkdown, formatTerminal } from './formatters.js';
+export {
+  buildCalculatorDeepLink,
+  formatJson,
+  formatMarkdown,
+  formatTerminal,
+  type CalculatorLinkOptions,
+} from './formatters.js';
 export { handleMcpRequest, MCP_SERVER_TOOLS, serveMcpStdio } from './mcp-server.js';
 export { countToolTokens, countTokens } from './tokenizer.js';
 export type {

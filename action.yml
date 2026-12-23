@@ -7,7 +7,7 @@ branding:
 
 inputs:
   config-path:
-    description: "Optional comma-separated or single MCP config file path"
+    description: "Optional comma-separated or single MCP config file path (defaults to scanning workspace .mcp.json, mcp.json, .cursor/mcp.json, .vscode/*, .codex/*)"
     required: false
     default: ""
   static-path:
@@ -15,9 +15,13 @@ inputs:
     required: false
     default: ""
   max-tokens:
-    description: "Maximum allowed MCP context tokens per turn (fails step if exceeded when fail-on-error is true)"
+    description: "Maximum allowed MCP context tokens per turn (exits non-zero if exceeded when fail-on-error is true)"
     required: false
     default: ""
+  write-summary:
+    description: "Write the Markdown token cost table to $GITHUB_STEP_SUMMARY (true/false)"
+    required: false
+    default: "true"
   tokenizer:
     description: "BPE tokenizer encoding (cl100k_base or o200k_base)"
     required: false
@@ -27,9 +31,9 @@ inputs:
     required: false
     default: "false"
   fail-on-error:
-    description: "Fail the workflow step when budget is exceeded (true/false)"
+    description: "Fail the workflow step when max-tokens budget is exceeded (true/false)"
     required: false
-    default: "false"
+    default: "true"
   comment-pr:
     description: "Upsert a single <!-- mcp-footprint-report --> comment on pull requests (true/false)"
     required: false
@@ -48,11 +52,23 @@ inputs:
     default: "${{ github.token }}"
 
 outputs:
-  total-tokens:
+  total_tokens:
     description: "Total MCP context tokens per turn"
     value: ${{ steps.run-footprint.outputs.total_tokens }}
-  server-count:
+  server_count:
     description: "Total discovered/inspected MCP server count"
+    value: ${{ steps.run-footprint.outputs.server_count }}
+  over_budget:
+    description: "Whether total_tokens exceeded max-tokens (true/false)"
+    value: ${{ steps.run-footprint.outputs.over_budget }}
+  calculator_url:
+    description: "Attributed NodeBudget MCP Token Overhead Calculator deep link (no PII)"
+    value: ${{ steps.run-footprint.outputs.calculator_url }}
+  total-tokens:
+    description: "Alias of total_tokens"
+    value: ${{ steps.run-footprint.outputs.total_tokens }}
+  server-count:
+    description: "Alias of server_count"
     value: ${{ steps.run-footprint.outputs.server_count }}
   tool-count:
     description: "Total exposed MCP tool count"
@@ -82,7 +98,7 @@ runs:
       shell: bash
       run: |
         ACTION_DIR="${{ github.action_path }}"
-        if [ ! -f "$ACTION_DIR/dist/bin/cli.js" ] || [ ! -d "$ACTION_DIR/node_modules/js-tiktoken" ]; then
+        if [ ! -f "$ACTION_DIR/dist/src/action-runner.js" ] || [ ! -d "$ACTION_DIR/node_modules/js-tiktoken" ]; then
           npm ci --include=dev --prefix "$ACTION_DIR" --no-audit --no-fund
           npm run build --prefix "$ACTION_DIR"
         fi
@@ -95,77 +111,12 @@ runs:
         INPUT_CONFIG_PATH: ${{ inputs.config-path }}
         INPUT_STATIC_PATH: ${{ inputs.static-path }}
         INPUT_MAX_TOKENS: ${{ inputs.max-tokens }}
+        INPUT_WRITE_SUMMARY: ${{ inputs.write-summary }}
         INPUT_TOKENIZER: ${{ inputs.tokenizer }}
         INPUT_NO_PROBE: ${{ inputs.no-probe }}
         INPUT_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
         INPUT_MARKDOWN_OUTPUT: ${{ inputs.markdown-output }}
-      run: |
-        node - <<'EOF'
-        const { execFileSync } = require('node:child_process');
-        const crypto = require('node:crypto');
-        const fs = require('node:fs');
-        const path = require('node:path');
-
-        const cliPath = path.join(process.env.ACTION_DIR, 'dist', 'bin', 'cli.js');
-        const baseArgs = ['--tokenizer', process.env.INPUT_TOKENIZER || 'cl100k_base'];
-        if (process.env.INPUT_STATIC_PATH) {
-          baseArgs.push('--static', process.env.INPUT_STATIC_PATH);
-        } else if (process.env.INPUT_CONFIG_PATH) {
-          baseArgs.push('--config', process.env.INPUT_CONFIG_PATH);
-        }
-        if ((process.env.INPUT_NO_PROBE || '').toLowerCase() === 'true') {
-          baseArgs.push('--no-probe');
-        }
-        if (process.env.INPUT_MAX_TOKENS) {
-          baseArgs.push('--max-tokens', process.env.INPUT_MAX_TOKENS);
-        }
-
-        const runCli = (extra) => {
-          try {
-            return execFileSync(process.execPath, [cliPath, ...baseArgs, ...extra], { encoding: 'utf8' });
-          } catch (err) {
-            if (err && typeof err.stdout === 'string' && err.stdout.trim()) {
-              return err.stdout;
-            }
-            throw err;
-          }
-        };
-
-        const jsonOut = runCli(['--json']);
-        const mdOut = runCli(['--markdown', '--diff']);
-        const report = JSON.parse(jsonOut);
-        const passed = !report.summary.budgetExceeded;
-
-        if (process.env.INPUT_MARKDOWN_OUTPUT) {
-          fs.writeFileSync(process.env.INPUT_MARKDOWN_OUTPUT, mdOut, 'utf8');
-        }
-
-        const delimJson = `EOF_JSON_${crypto.randomBytes(8).toString('hex')}`;
-        const delimMd = `EOF_MD_${crypto.randomBytes(8).toString('hex')}`;
-        const outLines = [
-          `total_tokens=${report.summary.totalTokens}`,
-          `server_count=${report.summary.serverCount}`,
-          `tool_count=${report.summary.totalTools}`,
-          `diagnostic_count=${report.summary.diagnosticCount}`,
-          `passed=${passed}`,
-          `report_json<<${delimJson}`,
-          jsonOut.trimEnd(),
-          delimJson,
-          `report_markdown<<${delimMd}`,
-          mdOut.trimEnd(),
-          delimMd,
-          '',
-        ].join('\n');
-
-        fs.appendFileSync(process.env.GITHUB_OUTPUT, outLines, 'utf8');
-        fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${mdOut}\n`, 'utf8');
-        process.stdout.write(mdOut);
-
-        if ((process.env.INPUT_FAIL_ON_ERROR || '').toLowerCase() === 'true' && !passed) {
-          console.error(`::error::MCP footprint (${report.summary.totalTokens} tokens) exceeded max-tokens (${report.summary.maxTokensBudget}).`);
-          process.exit(1);
-        }
-        EOF
+      run: node "$ACTION_DIR/dist/src/action-runner.js"
 
     - name: Upsert PR comment
       if: inputs.comment-pr == 'true' && github.event_name == 'pull_request'

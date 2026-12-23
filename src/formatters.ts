@@ -3,12 +3,20 @@ import type { FootprintReport, PruningDiff } from './types.js';
 
 const MCP_CALCULATOR_URL = 'https://nodebudget.dev/tools/mcp-token-overhead-calculator/';
 
-export function buildCalculatorDeepLink(report: FootprintReport): string {
+export interface CalculatorLinkOptions {
+  utmSource?: string;
+  utmMedium?: string;
+}
+
+export function buildCalculatorDeepLink(
+  report: FootprintReport,
+  options: CalculatorLinkOptions = {}
+): string {
   const srv = Math.max(1, Math.min(50, report.summary.activeServerCount || report.summary.serverCount || 1));
   const params = new URLSearchParams({
     srv: String(srv),
-    utm_source: 'mcp-footprint',
-    utm_medium: 'cli',
+    utm_source: options.utmSource ?? 'mcp-footprint',
+    utm_medium: options.utmMedium ?? 'cli',
   });
   return `${MCP_CALCULATOR_URL}?${params.toString()}`;
 }
@@ -18,7 +26,11 @@ export function formatJson(report: FootprintReport, diff?: PruningDiff): string 
   return JSON.stringify(payload, null, 2);
 }
 
-export function formatMarkdown(report: FootprintReport, diff?: PruningDiff): string {
+export function formatMarkdown(
+  report: FootprintReport,
+  diff?: PruningDiff,
+  options: CalculatorLinkOptions = {}
+): string {
   const lines: string[] = [];
   const s = report.summary;
   const statusIcon = s.budgetExceeded
@@ -103,7 +115,7 @@ export function formatMarkdown(report: FootprintReport, diff?: PruningDiff): str
 
   if (s.totalTokens > 0 || s.serverCount > 0) {
     lines.push(
-      `Interactive monthly token cost & gateway payback calculator (no PII): ${buildCalculatorDeepLink(report)}`
+      `Interactive monthly token cost & gateway payback calculator (no PII): ${buildCalculatorDeepLink(report, options)}`
     );
     lines.push('');
   }

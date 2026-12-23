@@ -67,14 +67,25 @@ npx mcp-footprint --svg-badge --output mcp-footprint.svg
 
 ## GitHub Action (`action.yml`)
 
+Add a 5-line PR budget gate to any workflow. By default it scans workspace `.mcp.json` / `mcp.json` (or an explicit `config-path` / `static-path`), writes a Markdown token breakdown table to `$GITHUB_STEP_SUMMARY`, and fails CI with a non-zero exit code if `max-tokens` is exceeded:
+
 ```yaml
-- uses: nodebudget/mcp-footprint@v0.1.3
+- uses: nodebudget/mcp-footprint@v0
   with:
-    static-path: .mcp/snapshot.json
     max-tokens: "8000"
-    fail-on-error: "true"
-    comment-pr: "true"
+    write-summary: "true"
+    config-path: .mcp.json # optional: auto-discovers .mcp.json / mcp.json when omitted
 ```
+
+| Input | Default | Description |
+|---|---|---|
+| `config-path` | `""` | Optional MCP config file path(s); auto-discovers workspace `.mcp.json`, `mcp.json`, `.cursor/mcp.json`, `.vscode/*`, `.codex/*` when omitted |
+| `static-path` | `""` | Optional offline JSON snapshot path (`tools/list`, JSON-RPC `result`, or `{ servers }`) |
+| `max-tokens` | `""` | Token budget ceiling; fails CI with exit code `1` when exceeded (set `fail-on-error: "false"` for report-only mode) |
+| `write-summary` | `"true"` | Append the Markdown token cost table to `$GITHUB_STEP_SUMMARY` |
+| `comment-pr` | `"true"` | Upsert a single `<!-- mcp-footprint-report -->` comment on `pull_request` events |
+
+**Outputs:** `total_tokens`, `server_count`, `over_budget`, `calculator_url` (plus `tool-count`, `diagnostic-count`, `passed`, `report-json`, `report-markdown`).
 
 ## Programmatic TypeScript / ESM API
 
@@ -100,11 +111,18 @@ const svg = generateSvgBadge(report);
 
 `mcp-footprint --mcp` exposes three minimal read-only tools (`inspect_mcp_snapshot`, `analyze_mcp_config`, `diff_mcp_budget`) over stdio JSON-RPC 2.0 (`2025-03-26`).
 
+## Pro / Team CI Guardrails ($15 One-Time Early Access)
+
+The CLI, MCP server mode, and single-repo GitHub Action are MIT-licensed and free forever. If your team wants hosted/extended CI guardrails—**historical token drift comparisons across PRs**, **multi-environment budget baselines** (dev / staging / prod), and **automated Slack & PR regression alerts**—we are collecting early-access requests for a **$15 one-time Early Access** tier (no self-serve checkout yet; we only build and invite once early interest is validated):
+
+- [Request Pro Early Access via NodeBudget Calculator](https://nodebudget.dev/tools/mcp-token-overhead-calculator/?utm_source=mcp-action&utm_medium=pro_intent&intent=pro15)
+- [Email for Early Access (`hello@lyq705.com`)](mailto:hello@lyq705.com?subject=mcp-footprint%20Pro%20Early%20Access)
+
 ## Related NodeBudget Resources
 
-- [Interactive MCP Token Overhead Calculator](https://nodebudget.dev/tools/mcp-token-overhead-calculator/) — Estimate monthly JSON schema token burn across attached MCP servers and model LiteLLM + Progressive MCP Gateway savings.
-- [LiteLLM + MCP Gateway Token Reduction Guide](https://nodebudget.dev/guides/litellm-mcp-gateway-vps-cut-agent-token-bills/) — Engineering guide for cutting agent schema overhead with self-hosted LiteLLM Proxy and progressive tool loading.
-- [NodeBudget Open Coding-Agent & MCP TCO Benchmark Datasets](https://nodebudget.dev/datasets/) — CC BY 4.0 datasets covering MCP schema overhead, coding-agent TCO, and self-hosted AI infrastructure benchmarks.
+- [Interactive MCP Token Overhead Calculator](https://nodebudget.dev/tools/mcp-token-overhead-calculator/?utm_source=mcp-footprint&utm_medium=readme) — Estimate monthly JSON schema token burn across attached MCP servers and model LiteLLM + Progressive MCP Gateway savings.
+- [LiteLLM + MCP Gateway Token Reduction Guide](https://nodebudget.dev/guides/litellm-mcp-gateway-vps-cut-agent-token-bills/?utm_source=mcp-footprint&utm_medium=readme) — Engineering guide for cutting agent schema overhead with self-hosted LiteLLM Proxy and progressive tool loading.
+- [NodeBudget Open Coding-Agent & MCP TCO Benchmark Datasets](https://nodebudget.dev/datasets/?utm_source=mcp-footprint&utm_medium=readme) — CC BY 4.0 datasets covering MCP schema overhead, coding-agent TCO, and self-hosted AI infrastructure benchmarks.
 
 ## License
 
